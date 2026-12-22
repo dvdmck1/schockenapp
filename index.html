@@ -56,10 +56,13 @@ table{width:100%;text-align:center}
 .cf{position:fixed;top:-20px;width:10px;height:14px;z-index:10;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(900deg)}}
 @media(prefers-reduced-motion:reduce){.cf{display:none}}
+.wm{position:fixed;right:10px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font:600 11px system-ui,sans-serif;letter-spacing:.04em;opacity:.45;pointer-events:none;color:var(--ink);z-index:1}
+main{padding-bottom:40px}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<div class="wm">by David Mack</div>
 <script>
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n;},{passive:false});
