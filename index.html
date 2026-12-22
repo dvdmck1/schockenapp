@@ -97,12 +97,26 @@ function sound(win){
   }catch(e){}
 }
 function noise(t,d,f,q){const n=Math.floor(ac.sampleRate*d),b=ac.createBuffer(1,n,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=ac.createBufferSource(),flt=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;flt.type='bandpass';flt.frequency.value=f;flt.Q.value=q;g.gain.value=.9;s.connect(flt).connect(g).connect(ac.destination);s.start(ac.currentTime+t);}
+function thud(t,f,d){
+  const s=ac.currentTime+t,o=ac.createOscillator(),g=ac.createGain();
+  o.type='sine';o.frequency.setValueAtTime(f*1.6,s);o.frequency.exponentialRampToValueAtTime(f,s+.05);
+  g.gain.setValueAtTime(.7,s);g.gain.exponentialRampToValueAtTime(.001,s+d);
+  o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d+.02);
+}
 function wuerfel(){
   const k=O.dsound||'klack';
-  if(k==='holz'){[0,.085,.18].forEach((t,i)=>noise(t,.05,1900-i*250,5));}
-  else if(k==='slot'){jingle();}
-  else if(k==='becher'){for(let i=0;i<14;i++)noise(i*.032+Math.random()*.01,.03,2200+Math.random()*1600,3);}
-  else{for(let i=0;i<9;i++)tone(150+Math.random()*900,i*.05,.04,'square');}
+  if(k==='slot'){jingle();}
+  else if(k==='holz'){
+    for(let i=0;i<4;i++){const t=i*.12+Math.random()*.02;thud(t,250+Math.random()*90,.09);noise(t,.02,2400,4);}
+  }
+  else if(k==='becher'){
+    for(let i=0;i<26;i++)noise(i*.02+Math.random()*.008,.012,1400+Math.random()*2600,2);
+    thud(.6,120,.25);noise(.6,.06,900,1);
+  }
+  else{
+    for(let i=0;i<7;i++)noise(Math.random()*.22,.02,3500+Math.random()*1500,10);
+    thud(.23,300,.06);
+  }
 }
 function jingle(){
   [[523,0],[659,.09],[784,.18],[988,.27],[1047,.36],[784,.5],[1047,.6],[1319,.72]].forEach(([f,t])=>{
@@ -126,7 +140,11 @@ function trompete(){
 }
 function fxText(t,cls){const d=document.createElement('div');d.className='fx '+(cls||'');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200);}
 function effekt(){
-  const r=rate(S.dice);if(r.v===1000||(r.v<800&&r.t!=='Straße'))return;
+  const r=rate(S.dice);
+  const shit=S.res.some(x=>x.v===r.v&&x.used===S.used);
+  if(r.v===1000){setTimeout(()=>{trompete();confetti(260);fxText('SCHOCK OUT!','big')},300);return;}
+  if(shit){setTimeout(()=>{fxText('Mit ist shit!','big');confetti(120);sound(true)},600);return;}
+  if(r.v<800&&r.t!=='Straße')return;
   setTimeout(()=>{fxText(r.t+'!','big');confetti(120);sound(true)},600);
 }
 const zu=i=>S.hid&&O.cover&&S.fresh[i]&&!(S.seen&&S.seen[i]);
@@ -217,7 +235,6 @@ function flip(){
 function stop(){
   const who=S.order[S.turn];
   const r={who,dice:[...S.dice],used:S.used,hidden:verdeckt(),...rate(S.dice)};r.shit=S.res.some(x=>x.v===r.v&&x.used===r.used);S.res.push(r);
-  if(r.shit){confetti(120);fxText('Mit ist shit!','big');sound(true);}
   if(r.v===1000)S.p[who].sc=(S.p[who].sc||0)+1;
   if(r.t==='Jennifer')S.p[who].je=(S.p[who].je||0)+1;
   if(S.turn===0)S.max=S.used;
@@ -230,7 +247,6 @@ function score(){
   const L=S.p[worst.who],B=S.p[best.who];
   let k;
   if(best.v===1000){
-    trompete();confetti(260);setTimeout(()=>fxText('SCHOCK OUT!','big'),250);
     if(S.stock>0){S.stock--;L.d++;}else if(B.d>0){B.d--;L.d++;}
     const gone=S.res.filter(r=>r.v===1000&&r!==worst);
     gone.forEach(r=>{S.p[r.who].out=true;S.p[r.who].d=0;});
