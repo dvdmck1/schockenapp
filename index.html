@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Schocken</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -13,6 +13,8 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#12241c;--card:#1c3529;--ink:#eef3ea;--felt:#e3b23c;--on:#16241d;--hot:#ff8a7d}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#12241c;--card:#1c3529;--ink:#eef3ea;--felt:#e3b23c;--on:#16241d;--hot:#ff8a7d}
 *{box-sizing:inherit}
+html,body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input{-webkit-user-select:text;user-select:text}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,sans-serif}
 main{max-width:440px;margin:auto;padding:16px}
 h1{font-size:2rem;margin:.2em 0}
@@ -59,6 +61,8 @@ table{width:100%;text-align:center}
 <body>
 <main id="app"></main>
 <script>
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n;},{passive:false});
 const KEY='schocken2',$=document.getElementById('app');
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
