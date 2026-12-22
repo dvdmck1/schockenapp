@@ -42,6 +42,10 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;opacity:.1;pointer-even
 .die.spin{animation:spin .6s ease-out}
 @keyframes spin{from{transform:rotate(-720deg) scale(.6)}}
 @media(prefers-reduced-motion:reduce){.die.spin{animation:none}}
+li.hoch{background:#1b7a3d;color:#fff}li.tief{background:#b3261e;color:#fff}
+.stand{display:flex;gap:8px}.stand div{flex:1;border-radius:12px;padding:6px 10px;color:#fff;text-align:center;font-weight:700}
+.wurf{width:100%;font-size:1.6rem;padding:24px;margin-top:8px}
+.klein{font-size:.8rem;padding:6px 10px;margin-top:20px}
 </style>
 </head>
 <body>
@@ -175,16 +179,22 @@ function draw(){
     return;
   }
   const title=S.stock>0&&S.phase!=='roll'?'Hauptrunde':'Finalrunde';
-  const list=S.res.map(r=>`<li><span>${nm(r.who)}</span><span>${r.t} (${r.dice.join(' ')}), ${r.used}×</span></li>`).join('');
-  const undo=S.undo?'<button class="wide" style="margin-top:20px" onclick="back()">Zurück: letzten Wurf wiederholen</button>':'';
+  let hi=S.res[0],lo=S.res[0];
+  for(const r of S.res){if(r.v>hi.v)hi=r;if(r.v<=lo.v)lo=r;}
+  const two=S.res.length>1;
+  const stand=hi?`<div class="stand"><div style="background:#1b7a3d">▲ Hoch: ${nm(hi.who)}<br>${hi.t}</div>${two?`<div style="background:#b3261e">▼ Tief: ${nm(lo.who)}<br>${lo.t}</div>`:''}</div>`:'';
+  const list=S.res.map(r=>`<li class="${r===hi?'hoch':two&&r===lo?'tief':''}"><span>${nm(r.who)}</span><span>${r.t} (${r.dice.join(' ')}), ${r.used}×</span></li>`).join('');
+  const undo=S.undo?'<button class="klein" onclick="back()">↶ Letzten Wurf wiederholen</button>':'';
   let h=`<p class="c">${title}</p>`;
   if(S.phase==='turn'){
     const who=S.order[S.turn],left=S.max-S.used;
     h+=`<div class="big">${nm(who)} ist dran</div><p class="c">Wurf ${S.used} von ${S.max}</p>
+    ${stand}
     <div class="dice">${S.dice.map((v,i)=>die(v,(S.held[i]?'held ':'')+(i===S.must?'must':'')+(spin[i]?' spin':''),i)).join('')}</div>
     <p class="c">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?rate(S.dice).t+(left?'. Antippen zum Halten.':''):'Würfeln und dann verdecken, wenn ihr wollt.'}</p>
     ${left>0&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
-    <div class="row"><button class="main" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button><button onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button></div>
+    <button class="wide" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
+    <button class="main wurf" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button>
     ${undo}
     <ul>${list}</ul>`+board(who);
   }else if(S.phase==='roll'){
