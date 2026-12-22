@@ -64,6 +64,11 @@ main{padding-bottom:40px}
 @keyframes pulsbg{0%,100%{opacity:.2;transform:scale(1);text-shadow:none}50%{opacity:.9;transform:scale(1.12);text-shadow:0 0 18px var(--felt)}}
 .spark{position:fixed;width:8px;height:8px;border-radius:50%;pointer-events:none;z-index:8}
 .fx.big{font-size:3rem;background:#b3261e;color:#fff}
+.fx.epic{font-size:3.6rem;padding:28px 24px;color:#2b1700;text-shadow:0 2px 0 #fff8;background:linear-gradient(120deg,#8a5a00,#e3b23c,#fff3b0,#e3b23c,#8a5a00);background-size:300% 300%;box-shadow:0 0 40px #e3b23c;animation:pop .5s ease-out,shine 1.2s linear infinite,glow .6s ease-in-out 4}
+@keyframes shine{from{background-position:0% 50%}to{background-position:200% 50%}}
+@keyframes glow{50%{box-shadow:0 0 90px #fff3b0}}
+@media(prefers-reduced-motion:reduce){.fx.epic{animation:pop .5s ease-out}}
+.fx.good{font-size:3rem;background:#1b7a3d;color:#fff}
 .menu{margin:12px 0;text-align:left}.menu summary{font-weight:700;padding:8px 0;cursor:pointer}
 .menu label{display:flex;align-items:center;gap:8px;margin:8px 0}.menu select{width:auto;margin:0;flex:1}
 </style>
@@ -204,10 +209,10 @@ function fxText(t,cls){
 function effekt(){
   const r=rate(S.dice);
   const shit=S.res.some(x=>x.v===r.v&&x.used===S.used);
-  if(r.v===1000){setTimeout(()=>{feuerwerk();fxText('SCHOCK OUT!','big')},300);return;}
+  if(r.v===1000){setTimeout(()=>{feuerwerk();fxText('SCHOCK OUT!','epic')},300);return;}
   if(shit){setTimeout(()=>{fxText('Mit ist shit!','big');traurig()},600);return;}
   if(r.v<800&&r.t!=='Straße')return;
-  setTimeout(()=>{fxText(r.t+'!','big');confetti(120);fanfare()},600);
+  setTimeout(()=>{fxText(r.t+'!','good');confetti(120);fanfare()},600);
 }
 const zu=i=>S.hid&&O.cover&&S.fresh[i]&&!(S.seen&&S.seen[i]);
 function confetti(n){
@@ -394,7 +399,7 @@ function draw(){
     ${verdeckt()?'<button class="wide" onclick="reveal()">Alle aufdecken</button>':''}
     ${left>0&&!verdeckt()&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
     <button class="main wurf" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button>
-    <button class="wide" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
+    <button class="wide" style="margin-top:22px" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
     ${undo}
     <ul>${list}</ul>`+board(who);
   }else if(S.phase==='roll'){
