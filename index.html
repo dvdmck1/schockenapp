@@ -132,6 +132,19 @@ function brass(f,t,d){
   g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.18,s+.03);g.gain.setValueAtTime(.18,s+d*.75);g.gain.exponentialRampToValueAtTime(.001,s+d);
   o.connect(lp).connect(g).connect(ac.destination);o.start(s);o.stop(s+d+.05);
 }
+function wah(f,t,d){
+  const s=ac.currentTime+t,o=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();
+  o.type='sawtooth';o.frequency.setValueAtTime(f,s);o.frequency.linearRampToValueAtTime(f*.85,s+d);
+  lp.type='lowpass';lp.frequency.value=1100;
+  g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.2,s+.03);g.gain.setValueAtTime(.2,s+d*.7);g.gain.exponentialRampToValueAtTime(.001,s+d);
+  o.connect(lp).connect(g).connect(ac.destination);o.start(s);o.stop(s+d+.05);
+}
+function traurig(){
+  if(!O.sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    [[330,0,.4],[311,.4,.4],[294,.8,.4],[247,1.2,1.0]].forEach(([f,t,d])=>wah(f,t,d));
+  }catch(e){}
+}
 function trompete(){
   if(!O.sound)return;
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
@@ -153,6 +166,14 @@ function fxText(t,cls){
     ],{duration:700,easing:'ease-in-out',fill:'forwards'});
     anim.onfinish=()=>d.remove();
   },1400);
+}
+function effekt(){
+  const r=rate(S.dice);
+  const shit=S.res.some(x=>x.v===r.v&&x.used===S.used);
+  if(r.v===1000){setTimeout(()=>{trompete();confetti(260);fxText('SCHOCK OUT!','big')},300);return;}
+  if(shit){setTimeout(()=>{fxText('Mit ist shit!','big');traurig()},600);return;}
+  if(r.v<800&&r.t!=='Straße')return;
+  setTimeout(()=>{fxText(r.t+'!','big');confetti(120);sound(true)},600);
 }
 const zu=i=>S.hid&&O.cover&&S.fresh[i]&&!(S.seen&&S.seen[i]);
 function confetti(n){
