@@ -138,14 +138,21 @@ function trompete(){
     [[392,0,.22],[523,.18,.22],[659,.36,.22],[784,.54,.9],[1047,1.0,1.2]].forEach(([f,t,d])=>brass(f,t,d));
   }catch(e){}
 }
-function fxText(t,cls){const d=document.createElement('div');d.className='fx '+(cls||'');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200);}
-function effekt(){
-  const r=rate(S.dice);
-  const shit=S.res.some(x=>x.v===r.v&&x.used===S.used);
-  if(r.v===1000){setTimeout(()=>{trompete();confetti(260);fxText('SCHOCK OUT!','big')},300);return;}
-  if(shit){setTimeout(()=>{fxText('Mit ist shit!','big');confetti(120);sound(true)},600);return;}
-  if(r.v<800&&r.t!=='Straße')return;
-  setTimeout(()=>{fxText(r.t+'!','big');confetti(120);sound(true)},600);
+function fxText(t,cls){
+  const d=document.createElement('div');d.className='fx '+(cls||'');d.textContent=t;
+  document.body.append(d);
+  const line=document.getElementById('rateLine');
+  if(line){
+    const lr=line.getBoundingClientRect();
+    d.style.top=Math.max(8,lr.top+lr.height/2-d.offsetHeight/2)+'px';d.style.bottom='auto';
+  }
+  setTimeout(()=>{
+    const anim=d.animate([
+      {transform:'scale(1)',opacity:1},
+      {transform:'scale(.45)',opacity:0}
+    ],{duration:700,easing:'ease-in-out',fill:'forwards'});
+    anim.onfinish=()=>d.remove();
+  },1400);
 }
 const zu=i=>S.hid&&O.cover&&S.fresh[i]&&!(S.seen&&S.seen[i]);
 function confetti(n){
@@ -328,7 +335,7 @@ function draw(){
     ${stand}
     ${hinweis()}
     <div class="dice">${S.dice.map((v,i)=>die(zu(i)?0:v,(zu(i)?'cover ':'')+(S.held[i]?'held ':'')+(i===S.must?'must':'')+(spin[i]?' spin':''),i)).join('')}</div>
-    <p class="c">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
+    <p class="c" id="rateLine">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
     ${verdeckt()?'<button class="wide" onclick="reveal()">Alle aufdecken</button>':''}
     ${left>0&&!verdeckt()&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
     <button class="wide" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
