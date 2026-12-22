@@ -62,6 +62,7 @@ main{padding-bottom:40px}
 .bgn.pulse{animation:pulsbg .9s ease-in-out infinite}
 .bgn.small{font-size:1.5rem;line-height:1.3;height:auto;min-height:44px;display:flex;align-items:center;justify-content:center}
 @keyframes pulsbg{0%,100%{opacity:.2;transform:scale(1);text-shadow:none}50%{opacity:.9;transform:scale(1.12);text-shadow:0 0 18px var(--felt)}}
+.spark{position:fixed;width:8px;height:8px;border-radius:50%;pointer-events:none;z-index:8}
 .fx.big{font-size:3rem;background:#b3261e;color:#fff}
 .menu{margin:12px 0;text-align:left}.menu summary{font-weight:700;padding:8px 0;cursor:pointer}
 .menu label{display:flex;align-items:center;gap:8px;margin:8px 0}.menu select{width:auto;margin:0;flex:1}
@@ -145,6 +146,39 @@ function traurig(){
     [[330,0,.4],[311,.4,.4],[294,.8,.4],[247,1.2,1.0]].forEach(([f,t,d])=>wah(f,t,d));
   }catch(e){}
 }
+function fanfare(){
+  if(!O.sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    [[523,0,.16],[523,.2,.16],[523,.4,.16],[659,.6,.2],[523,.85,.14],[784,1.05,.9]].forEach(([f,t,d])=>{brass(f,t,d);brass(f*1.006,t,d);});
+  }catch(e){}
+}
+function whistle(t){
+  const s=ac.currentTime+t,o=ac.createOscillator(),g=ac.createGain();
+  o.type='sine';o.frequency.setValueAtTime(500,s);o.frequency.exponentialRampToValueAtTime(1400,s+.45);
+  g.gain.setValueAtTime(.06,s);g.gain.exponentialRampToValueAtTime(.001,s+.5);
+  o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.52);
+}
+function boom(t){
+  noise(t,.9,180,1);
+  for(let i=0;i<10;i++)noise(t+.2+Math.random()*.7,.03,4000+Math.random()*3000,6);
+}
+function feuerwerk(){
+  const cols=['#e3b23c','#b3261e','#1b7a3d','#fbfaf5','#ff8a7d','#6ec1ff'];
+  if(O.sound){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();}catch(e){}}
+  for(let b=0;b<6;b++){
+    const t=b*.38;
+    setTimeout(()=>{
+      const x=15+Math.random()*70,y=12+Math.random()*35;
+      for(let k=0;k<26;k++){
+        const a=k/26*Math.PI*2,r=60+Math.random()*70,s=document.createElement('div');
+        s.className='spark';s.style.left=x+'vw';s.style.top=y+'vh';s.style.background=cols[(b+k)%cols.length];
+        document.body.append(s);
+        s.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r+30}px)`,opacity:0}],{duration:1100,easing:'cubic-bezier(.1,.7,.3,1)',fill:'forwards'}).onfinish=()=>s.remove();
+      }
+    },b*380);
+    if(O.sound){try{whistle(t);boom(t+.42);}catch(e){}}
+  }
+}
 function trompete(){
   if(!O.sound)return;
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
@@ -170,10 +204,10 @@ function fxText(t,cls){
 function effekt(){
   const r=rate(S.dice);
   const shit=S.res.some(x=>x.v===r.v&&x.used===S.used);
-  if(r.v===1000){setTimeout(()=>{trompete();confetti(260);fxText('SCHOCK OUT!','big')},300);return;}
+  if(r.v===1000){setTimeout(()=>{feuerwerk();fxText('SCHOCK OUT!','big')},300);return;}
   if(shit){setTimeout(()=>{fxText('Mit ist shit!','big');traurig()},600);return;}
   if(r.v<800&&r.t!=='Straße')return;
-  setTimeout(()=>{fxText(r.t+'!','big');confetti(120);sound(true)},600);
+  setTimeout(()=>{fxText(r.t+'!','big');confetti(120);fanfare()},600);
 }
 const zu=i=>S.hid&&O.cover&&S.fresh[i]&&!(S.seen&&S.seen[i]);
 function confetti(n){
@@ -359,8 +393,8 @@ function draw(){
     <p class="c" id="rateLine">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
     ${verdeckt()?'<button class="wide" onclick="reveal()">Alle aufdecken</button>':''}
     ${left>0&&!verdeckt()&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
-    <button class="wide" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
     <button class="main wurf" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button>
+    <button class="wide" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
     ${undo}
     <ul>${list}</ul>`+board(who);
   }else if(S.phase==='roll'){
