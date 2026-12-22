@@ -46,6 +46,11 @@ li.hoch{background:#1b7a3d;color:#fff}li.tief{background:#b3261e;color:#fff}
 .stand{display:flex;gap:8px}.stand div{flex:1;border-radius:12px;padding:6px 10px;color:#fff;text-align:center;font-weight:700}
 .wurf{width:100%;font-size:1.6rem;padding:24px;margin-top:8px}
 .klein{font-size:.8rem;padding:6px 10px;margin-top:20px}
+.cover::after{content:"?";grid-area:1/1/4/4;place-self:center;font:800 2.5rem system-ui;color:#17261f}
+label{display:flex;gap:8px;align-items:center;margin:8px 0}label input{width:auto;margin:0}
+.fx{position:fixed;inset:35% 16px auto;background:#e3b23c;color:#17261f;border-radius:20px;padding:24px;text-align:center;font:900 2.4rem system-ui;pointer-events:none;animation:pop .4s;z-index:9}
+@keyframes pop{from{transform:scale(.2)}}
+table{width:100%;text-align:center}
 </style>
 </head>
 <body>
@@ -54,7 +59,34 @@ li.hoch{background:#1b7a3d;color:#fff}li.tief{background:#b3261e;color:#fff}
 const KEY='schocken2',$=document.getElementById('app');
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-let names=['',''],total=13;
+const lade=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const merke=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const O=Object.assign({cover:false,ready:true,sound:true,shake:true},lade('schocken_opt',{}));
+let known=lade('schocken_namen',[]),stats=lade('schocken_stat',{});
+let names=lade('schocken_letzte',['','']),total=13,ac=null;
+function opt(k,v){O[k]=v;merke('schocken_opt',O);if(k==='shake'&&v)listen();draw();}
+const optionen=()=>[['cover','Verdeckt würfeln'],['ready','Bereit-Bildschirm'],['sound','Ton und Effekte'],['shake','Schütteln zum Würfeln']].map(([k,t])=>`<label><input type="checkbox" ${O[k]?'checked':''} onchange="opt('${k}',this.checked)">${t}</label>`).join('');
+function tone(f,t,d,typ){
+  const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;
+  o.type=typ;o.frequency.value=f;g.gain.setValueAtTime(.2,s);g.gain.exponentialRampToValueAtTime(.001,s+d);
+  o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d);
+}
+function sound(win){
+  if(!O.sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    if(win)[523,659,784,1047].forEach((f,i)=>tone(f,i*.12,.3,'triangle'));
+    else for(let i=0;i<9;i++)tone(150+Math.random()*900,i*.05,.04,'square');
+  }catch(e){}
+}
+function effekt(){
+  const r=rate(S.dice);if(!O.sound||r.v<800)return;
+  setTimeout(()=>{const d=document.createElement('div');d.className='fx';d.textContent=r.t+'!';document.body.append(d);sound(true);setTimeout(()=>d.remove(),1500)},600);
+}
+const zu=i=>S.hid&&O.cover&&S.fresh[i];
+const verdeckt=()=>[0,1,2].some(zu);
+function reveal(){S.hid=false;draw();effekt();}
+function pick(n){const i=names.findIndex(x=>!x.trim());if(i<0)names.push(known[n]);else names[i]=known[n];draw();}
+const tabelle=()=>Object.keys(stats).length?`<h3>Statistik</h3><table><tr><th>Name</th><th>Spiele</th><th>Verloren</th><th>Schock out</th><th>Jenifer</th></tr>${Object.entries(stats).map(([n,s])=>`<tr><td>${esc(n)}</td><td>${s.g}</td><td>${s.l}</td><td>${s.sc}</td><td>${s.je}</td></tr>`).join('')}</table>`:'';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const roll=()=>1+Math.floor(Math.random()*6);
@@ -91,21 +123,21 @@ function newRound(start){
   S.order=S.p.map((_,i)=>(start+i)%n).filter(i=>ok.includes(i));
   S.turn=0;S.max=3;S.res=[];S.phase='turn';newTurn();
 }
-function newTurn(){S.fresh=[false,false,false];S.used=0;S.dice=[0,0,0];S.held=[false,false,false];S.must=-1;}
+function newTurn(){S.fresh=[false,false,false];S.used=0;S.dice=[0,0,0];S.held=[false,false,false];S.must=-1;S.hid=false;S.wait=true;}
 
 function back(){S=JSON.parse(S.undo);draw();}
 let spin=[],busy=false,asked=false,shaken=0;
-function canThrow(){return S&&S.phase==='turn'&&!busy&&S.used<S.max&&!S.held.every(x=>x);}
+function canThrow(){return S&&S.phase==='turn'&&!(O.ready&&S.wait)&&!busy&&S.used<S.max&&!S.held.every(x=>x);}
 function onMotion(e){
   const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:null,g=e.accelerationIncludingGravity;
   if(!a&&!(g&&g.x!=null))return;
   const f=a?Math.hypot(a.x,a.y,a.z):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
-  if(f<14)return;
+  if(!O.shake||f<14)return;
   const now=Date.now(),fresh=now-shaken>700;shaken=now;
   if(fresh&&canThrow())throwDice();
 }
 function listen(){
-  if(asked||!window.DeviceMotionEvent)return;asked=true;
+  if(!O.shake||asked||!window.DeviceMotionEvent)return;asked=true;
   const on=()=>addEventListener('devicemotion',onMotion);
   if(DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().then(r=>{if(r==='granted')on()}).catch(()=>{asked=false});
   else on();
@@ -118,7 +150,7 @@ function throwDice(){
   delete S.undo;S.undo=JSON.stringify(S);
   S.fresh=S.held.map(x=>!x);
   S.dice=S.dice.map((v,i)=>S.held[i]?v:roll());
-  S.used++;S.must=-1;draw();spin=[];
+  S.used++;S.must=-1;S.hid=O.cover;S.wait=false;draw();spin=[];sound();if(!S.hid)effekt();
 }
 /* Sechser (ohne die, die neu müssen) zum Umdrehen */
 const sixes=()=>[0,1,2].filter(i=>S.dice[i]===6&&S.fresh[i]);
@@ -129,7 +161,9 @@ function flip(){
 }
 function stop(){
   const who=S.order[S.turn];
-  S.res.push({who,dice:[...S.dice],used:S.used,...rate(S.dice)});
+  const r={who,dice:[...S.dice],used:S.used,hidden:verdeckt(),...rate(S.dice)};S.res.push(r);
+  if(r.v===1000)S.p[who].sc=(S.p[who].sc||0)+1;
+  if(r.t==='Jenifer')S.p[who].je=(S.p[who].je||0)+1;
   if(S.turn===0)S.max=S.used;
   if(++S.turn<S.order.length)newTurn();else score();
   draw();
@@ -153,11 +187,17 @@ function score(){
 }
 function next(){
   delete S.undo;
-  if(S.over!=null){S.loser=S.over;S.phase='end';}else prepare();
+  if(S.over!=null){
+    S.loser=S.over;S.phase='end';
+    S.p.forEach((p,i)=>{const s=stats[p.n]=stats[p.n]||{g:0,l:0,sc:0,je:0};s.g++;s.l+=i===S.over?1:0;s.sc+=p.sc||0;s.je+=p.je||0;});
+    merke('schocken_stat',stats);
+  }else prepare();
   draw();
 }
 function start(){
   const list=names.map((n,i)=>({n:n.trim()||'Spieler '+(i+1),d:0}));
+  known=[...new Set([...names.map(n=>n.trim()).filter(n=>n),...known])].slice(0,20);
+  merke('schocken_namen',known);merke('schocken_letzte',names);
   S={p:list,total,stock:total};newRound(0);draw();
 }
 function quit(){
@@ -167,7 +207,7 @@ function quit(){
 
 const PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
 const die=(v,cls,i)=>`<button class="die ${cls}" ${i==null?'disabled style="opacity:1"':`onclick="hold(${i})"`} aria-label="Würfel ${v||'leer'}${cls.includes('held')?', gehalten':''}">${[...Array(9)].map((_,k)=>`<i class="${PIPS[v].includes(k)?'p':''}"></i>`).join('')}</button>`;
-function hold(i){if(!S.used||S.used>=S.max||i===S.must)return;S.held[i]=!S.held[i];draw();}
+function hold(i){if(zu(i)||!S.used||S.used>=S.max||i===S.must)return;S.held[i]=!S.held[i];draw();}
 const board=now=>`<p class="c">${S.stock} Deckel im Stapel</p><ul>${S.p.map((p,i)=>`<li class="${i===now?'now':''}"><span>${nm(i)}</span><b>${p.out?'raus':p.d+' Deckel'}</b></li>`).join('')}</ul>`;
 
 function draw(){
@@ -175,24 +215,30 @@ function draw(){
   if(!S){
     $.innerHTML=`<h1>Schocken</h1>${names.map((n,i)=>`<input value="${esc(n)}" placeholder="Spieler ${i+1}" aria-label="Name Spieler ${i+1}" oninput="names[${i}]=this.value">`).join('')}
     <div class="row"><button onclick="names.push('');draw()">Spieler dazu</button><button ${names.length<3?'disabled':''} onclick="names.pop();draw()">Spieler weg</button></div>
-    <button class="main wide" onclick="start()">Spiel starten</button>`;
+    <p>${known.map((n,i)=>names.includes(n)?'':`<button onclick="pick(${i})">+ ${esc(n)}</button> `).join('')}</p>
+    ${optionen()}
+    <button class="main wide" onclick="start()">Spiel starten</button>${tabelle()}`;
     return;
   }
   const title=S.stock>0&&S.phase!=='roll'?'Hauptrunde':'Finalrunde';
-  let hi=S.res[0],lo=S.res[0];
-  for(const r of S.res){if(r.v>hi.v)hi=r;if(r.v<=lo.v)lo=r;}
-  const two=S.res.length>1;
+  const offen=S.res.filter(r=>S.phase!=='turn'||!(O.cover&&r.hidden));
+  let hi=offen[0],lo=offen[0];
+  for(const r of offen){if(r.v>hi.v)hi=r;if(r.v<=lo.v)lo=r;}
+  const two=offen.length>1;
   const stand=hi?`<div class="stand"><div style="background:#1b7a3d">▲ Hoch: ${nm(hi.who)}<br>${hi.t}</div>${two?`<div style="background:#b3261e">▼ Tief: ${nm(lo.who)}<br>${lo.t}</div>`:''}</div>`:'';
-  const list=S.res.map(r=>`<li class="${r===hi?'hoch':two&&r===lo?'tief':''}"><span>${nm(r.who)}</span><span>${r.t} (${r.dice.join(' ')}), ${r.used}×</span></li>`).join('');
+  const list=S.res.map(r=>`<li class="${r===hi?'hoch':two&&r===lo?'tief':''}"><span>${nm(r.who)}</span><span>${S.phase==='turn'&&O.cover&&r.hidden?'verdeckt':r.t+' ('+r.dice.join(' ')+')'}, ${r.used}×</span></li>`).join('');
   const undo=S.undo?'<button class="klein" onclick="back()">↶ Letzten Wurf wiederholen</button>':'';
   let h=`<p class="c">${title}</p>`;
-  if(S.phase==='turn'){
+  if(S.phase==='turn'&&O.ready&&S.wait){
+    h+=`<p class="big">Gib das Handy an<br>${nm(S.order[S.turn])}</p>${stand}<button class="main wurf" onclick="S.wait=false;draw()">Bereit</button>${undo}`;
+  }else if(S.phase==='turn'){
     const who=S.order[S.turn],left=S.max-S.used;
     h+=`<div class="big">${nm(who)} ist dran</div><p class="c">Wurf ${S.used} von ${S.max}</p>
     ${stand}
-    <div class="dice">${S.dice.map((v,i)=>die(v,(S.held[i]?'held ':'')+(i===S.must?'must':'')+(spin[i]?' spin':''),i)).join('')}</div>
-    <p class="c">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?rate(S.dice).t+(left?'. Antippen zum Halten.':''):'Würfeln und dann verdecken, wenn ihr wollt.'}</p>
-    ${left>0&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
+    <div class="dice">${S.dice.map((v,i)=>die(zu(i)?0:v,(zu(i)?'cover ':'')+(S.held[i]?'held ':'')+(i===S.must?'must':'')+(spin[i]?' spin':''),i)).join('')}</div>
+    <p class="c">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt':rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
+    ${verdeckt()?'<button class="wide" onclick="reveal()">Aufdecken</button>':''}
+    ${left>0&&!verdeckt()&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
     <button class="wide" onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button>
     <button class="main wurf" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button>
     ${undo}
@@ -202,10 +248,10 @@ function draw(){
   }else if(S.phase==='round'){
     h+=`<p class="big">${S.msg}</p><ul>${list}</ul>`+board(S.loser)+`<button class="main wide" onclick="next()">${S.over!=null?'Ergebnis ansehen':'Nächste Runde'}</button>`+undo;
   }else{
-    h=`<p class="big">${nm(S.loser)} hat das Spiel verloren und zahlt die Runde.</p>`;
+    h=`<p class="big">${nm(S.loser)} hat das Spiel verloren und zahlt die Runde.</p>`+tabelle();
   }
   const neu=`<div style="text-align:right"><button style="font-size:.8rem;padding:6px 10px" onclick="quit()">${S.ask?'Wirklich abbrechen? Nochmal tippen':'Neues Spiel'}</button></div>`;
-  $.innerHTML=S.phase==='end'?h+neu:neu+h;
+  $.innerHTML=S.phase==='end'?h+neu:neu+h+optionen();
 }
 draw();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
