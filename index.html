@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Schocken</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f5c43">
+<meta name="claude:search" content="Schocken, das Würfelspiel mit drei Würfeln und Deckeln, für ein Handy zum Herumgeben. Die App würfelt, wertet die Würfe und zählt die Deckel über eine Hauptrunde und eine Finalrunde.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#dfe8e1;--card:#fbfaf5;--ink:#17261f;--felt:#1f5c43;--on:#fff;--hot:#b3261e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#12241c;--card:#1c3529;--ink:#eef3ea;--felt:#e3b23c;--on:#16241d;--hot:#ff8a7d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#12241c;--card:#1c3529;--ink:#eef3ea;--felt:#e3b23c;--on:#16241d;--hot:#ff8a7d}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px}
+h1{font-size:2rem;margin:.2em 0}
+button,input,select{font:inherit;color:inherit;border-radius:10px;border:2px solid var(--felt);background:var(--card);padding:12px}
+button{font-weight:700;cursor:pointer}
+button.main{background:var(--felt);color:var(--on)}
+button:disabled{opacity:.4}
+input,select,.wide{width:100%;margin-bottom:8px}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+.dice{display:flex;gap:12px;justify-content:center;margin:20px 0}
+.die{width:92px;height:92px;padding:10px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);background:#fbfaf5;border:4px solid #fbfaf5;border-radius:18px}
+.die i{width:15px;height:15px;border-radius:50%;place-self:center}
+.die i.p{background:#17261f}
+.die.held{border-color:#e3b23c;box-shadow:0 0 0 4px #e3b23c;transform:translateY(-8px)}
+.die.must{border-style:dashed;border-color:#b3261e}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;gap:8px;background:var(--card);border-radius:30px;padding:8px 16px;margin:6px 0}
+li.now{outline:3px solid var(--felt)}
+.hot{color:var(--hot);font-weight:700}
+.big{font-size:1.4rem;font-weight:800;text-align:center}
+p.c{text-align:center}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const KEY='schocken2',$=document.getElementById('app');
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+let names=['',''],total=13;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const roll=()=>1+Math.floor(Math.random()*6);
+const nm=i=>esc(S.p[i].n);
+
+function rate(d){
+  const s=[...d].sort((a,b)=>b-a),[a,b,c]=s;
+  if(a===1)return{v:1000,t:'Schock out',pts:1};
+  if(b===1&&c===1)return{v:900+a,t:a===2?'Schock dumm':'Schock '+a,pts:a};
+  if(a===c)return{v:800+a,t:'Jenifer',pts:3};
+  if(a-b===1&&b-c===1)return{v:700+a,t:'Straße',pts:2};
+  return{v:100*a+10*b+c,t:s.join(''),pts:1};
+}
+const playing=()=>S.p.map((_,i)=>i).filter(i=>!S.p[i].out&&(S.stock>0||S.p[i].d>0));
+
+/* Hauptrunde: Verlierer gibt an. Finale: meiste Deckel, sonst auswürfeln. */
+function prepare(){
+  if(S.stock>0)return newRound(S.loser);
+  const ok=playing(),m=Math.max(...ok.map(i=>S.p[i].d)),tied=ok.filter(i=>S.p[i].d===m);
+  if(tied.length===1)return newRound(tied[0]);
+  S.phase='roll';S.tied=tied;S.rolls=[];S.winner=null;
+}
+function rollOff(){
+  let c=S.tied;S.rolls=[];
+  while(c.length>1){
+    const r=c.map(i=>({i,v:roll()})),m=Math.max(...r.map(x=>x.v));
+    S.rolls.push(r.map(x=>nm(x.i)+': '+x.v).join(', '));
+    c=r.filter(x=>x.v===m).map(x=>x.i);
+  }
+  S.winner=c[0];draw();
+}
+function newRound(start){
+  const n=S.p.length,ok=playing();
+  S.order=S.p.map((_,i)=>(start+i)%n).filter(i=>ok.includes(i));
+  S.turn=0;S.max=3;S.res=[];S.phase='turn';newTurn();
+}
+function newTurn(){S.fresh=[false,false,false];S.used=0;S.dice=[0,0,0];S.held=[false,false,false];S.must=-1;}
+
+function back(){S=JSON.parse(S.undo);draw();}
+function throwDice(){
+  delete S.undo;S.undo=JSON.stringify(S);
+  S.fresh=S.held.map(x=>!x);
+  S.dice=S.dice.map((v,i)=>S.held[i]?v:roll());
+  S.used++;S.must=-1;draw();
+}
+/* Sechser (ohne die, die neu müssen) zum Umdrehen */
+const sixes=()=>[0,1,2].filter(i=>S.dice[i]===6&&S.fresh[i]);
+function flip(){
+  const x=sixes(),k=x.length===3?2:1;
+  for(let j=0;j<k;j++){S.dice[x[j]]=1;S.held[x[j]]=true;}
+  S.must=x[k];S.held[S.must]=false;draw();
+}
+function stop(){
+  const who=S.order[S.turn];
+  S.res.push({who,dice:[...S.dice],used:S.used,...rate(S.dice)});
+  if(S.turn===0)S.max=S.used;
+  if(++S.turn<S.order.length)newTurn();else score();
+  draw();
+}
+function score(){
+  let best=S.res[0],worst=S.res[0];
+  for(const r of S.res){if(r.v>best.v)best=r;if(r.v<=worst.v)worst=r;}
+  const L=S.p[worst.who],B=S.p[best.who];
+  let k;
+  if(best.v===1000){
+    if(S.stock>0){S.stock--;L.d++;}else if(B.d>0){B.d--;L.d++;}
+    const gone=S.res.filter(r=>r.v===1000&&r!==worst);
+    gone.forEach(r=>{S.p[r.who].out=true;S.p[r.who].d=0;});
+    S.msg=gone.map(r=>nm(r.who)).join(' und ')+' ist mit Schock out raus. '+nm(worst.who)+' bekommt 1 Deckel.';
+  }
+  else if(S.stock>0){k=Math.min(best.pts,S.stock);S.stock-=k;L.d+=k;S.msg=nm(worst.who)+' nimmt '+k+' Deckel vom Stapel.';}
+  else{k=Math.min(best.pts,B.d);B.d-=k;L.d+=k;S.msg=nm(best.who)+' gibt '+k+' Deckel an '+nm(worst.who)+'.';}
+  S.loser=worst.who;S.phase='round';
+  const left=S.p.map((_,i)=>i).filter(i=>!S.p[i].out),have=left.filter(i=>S.p[i].d>0);
+  S.over=left.length===1?left[0]:S.stock===0&&have.length===1?have[0]:null;
+}
+function next(){
+  delete S.undo;
+  if(S.over!=null){S.loser=S.over;S.phase='end';}else prepare();
+  draw();
+}
+function start(){
+  const list=names.map((n,i)=>({n:n.trim()||'Spieler '+(i+1),d:0}));
+  S={p:list,total,stock:total};newRound(0);draw();
+}
+function quit(){
+  if(!S.ask){S.ask=true;setTimeout(()=>{if(S){S.ask=false;draw()}},3000);return draw();}
+  S=null;draw();
+}
+
+const PIPS=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
+const die=(v,cls,i)=>`<button class="die ${cls}" ${i==null?'disabled style="opacity:1"':`onclick="hold(${i})"`} aria-label="Würfel ${v||'leer'}${cls.includes('held')?', gehalten':''}">${[...Array(9)].map((_,k)=>`<i class="${PIPS[v].includes(k)?'p':''}"></i>`).join('')}</button>`;
+function hold(i){if(!S.used||S.used>=S.max||i===S.must)return;S.held[i]=!S.held[i];draw();}
+const board=now=>`<p class="c">${S.stock} Deckel im Stapel</p><ul>${S.p.map((p,i)=>`<li class="${i===now?'now':''}"><span>${nm(i)}</span><b>${p.out?'raus':p.d+' Deckel'}</b></li>`).join('')}</ul>`;
+
+function draw(){
+  save();
+  if(!S){
+    $.innerHTML=`<h1>Schocken</h1>${names.map((n,i)=>`<input value="${esc(n)}" placeholder="Spieler ${i+1}" aria-label="Name Spieler ${i+1}" oninput="names[${i}]=this.value">`).join('')}
+    <div class="row"><button onclick="names.push('');draw()">Spieler dazu</button><button ${names.length<3?'disabled':''} onclick="names.pop();draw()">Spieler weg</button></div>
+    <button class="main wide" onclick="start()">Spiel starten</button>`;
+    return;
+  }
+  const title=S.stock>0&&S.phase!=='roll'?'Hauptrunde':'Finalrunde';
+  const list=S.res.map(r=>`<li><span>${nm(r.who)}</span><span>${r.t} (${r.dice.join(' ')}), ${r.used}×</span></li>`).join('');
+  const undo=S.undo?'<button class="wide" style="margin-top:20px" onclick="back()">Zurück: letzten Wurf wiederholen</button>':'';
+  let h=`<p class="c">${title}</p>`;
+  if(S.phase==='turn'){
+    const who=S.order[S.turn],left=S.max-S.used;
+    h+=`<div class="big">${nm(who)} ist dran</div><p class="c">Wurf ${S.used} von ${S.max}</p>
+    <div class="dice">${S.dice.map((v,i)=>die(v,(S.held[i]?'held ':'')+(i===S.must?'must':''),i)).join('')}</div>
+    <p class="c">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?rate(S.dice).t+(left?'. Antippen zum Halten.':''):'Würfeln und dann verdecken, wenn ihr wollt.'}</p>
+    ${left>0&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
+    <div class="row"><button class="main" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button><button onclick="stop()" ${!S.used||S.must>=0?'disabled':''}>Weitergeben</button></div>
+    ${undo}
+    <ul>${list}</ul>`+board(who);
+  }else if(S.phase==='roll'){
+    h+=`<p class="big">Wer gibt an?</p><p class="c">Gleich viele Deckel: ${S.tied.map(nm).join(', ')}</p>${S.rolls.map(t=>`<p class="c">${t}</p>`).join('')}`+(S.winner==null?'<button class="main wide" onclick="rollOff()">Auswürfeln</button>':`<p class="big">${nm(S.winner)} gibt an</p><button class="main wide" onclick="newRound(S.winner);draw()">Runde starten</button>`)+board(S.winner);
+  }else if(S.phase==='round'){
+    h+=`<p class="big">${S.msg}</p><ul>${list}</ul>`+board(S.loser)+`<button class="main wide" onclick="next()">${S.over!=null?'Ergebnis ansehen':'Nächste Runde'}</button>`+undo;
+  }else{
+    h=`<p class="big">${nm(S.loser)} hat das Spiel verloren und zahlt die Runde.</p>`;
+  }
+  const neu=`<div style="text-align:right"><button style="font-size:.8rem;padding:6px 10px" onclick="quit()">${S.ask?'Wirklich abbrechen? Nochmal tippen':'Neues Spiel'}</button></div>`;
+  $.innerHTML=S.phase==='end'?h+neu:neu+h;
+}
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
