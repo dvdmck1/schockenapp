@@ -166,9 +166,9 @@ function whistle(t){
 }
 function rakete_ton(){
   whistle(0);
-  noise(.6,.3,1400,.7);
-  noise(.6,1.6,140,.6);
-  for(let i=0;i<24;i++)noise(.65+Math.random()*1.4,.025,3000+Math.random()*5000,4);
+  noise(.62,.12,2800,.5);
+  noise(.62,.35,6500,.6);
+  for(let k=0;k<40;k++){const t=.7+Math.pow(Math.random(),1.8)*1.5;noise(t,.012,5000+Math.random()*4000,10);}
 }
 let fwT=null,fwN=0;
 const FW_COLS=['#e3b23c','#b3261e','#1b7a3d','#fbfaf5','#ff8a7d','#6ec1ff'];
@@ -232,7 +232,12 @@ function confetti(n){
 const verdeckt=()=>[0,1,2].some(zu);
 function reveal(){S.hid=false;draw();effekt();}
 function pick(n){const i=names.findIndex(x=>!x.trim());if(i<0)names.push(known[n]);else names[i]=known[n];draw();}
-const tabelle=()=>Object.keys(stats).length?`<h3>Statistik</h3><table><tr><th>Name</th><th>Spiele</th><th>Verloren</th><th>Schock out</th><th>Jennifer</th></tr>${Object.entries(stats).map(([n,s])=>`<tr><td>${esc(n)}</td><td>${s.g}</td><td>${s.l}</td><td>${s.sc}</td><td>${s.je}</td></tr>`).join('')}</table>`:'';
+let resetAsk=false;
+function resetStats(){
+  if(!resetAsk){resetAsk=true;setTimeout(()=>{resetAsk=false;draw()},3000);return draw();}
+  stats={};merke('schocken_stat',stats);resetAsk=false;draw();
+}
+const tabelle=()=>Object.keys(stats).length?`<h3>Statistik</h3><table><tr><th>Name</th><th>Spiele</th><th>Verloren</th><th>Schock out</th><th>Jennifer</th></tr>${Object.entries(stats).map(([n,s])=>`<tr><td>${esc(n)}</td><td>${s.g}</td><td>${s.l}</td><td>${s.sc}</td><td>${s.je}</td></tr>`).join('')}</table><button class="wide" style="margin-top:10px" onclick="resetStats()">${resetAsk?'Wirklich zurücksetzen?':'Statistik zurücksetzen'}</button>`:'';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const roll=()=>1+Math.floor(Math.random()*6);
@@ -417,7 +422,7 @@ function draw(){
   }else{
     h=`<p class="big">${nm(S.loser)} hat das Spiel verloren und zahlt die Runde.</p>`+tabelle();
   }
-  const neu=`<div style="text-align:right"><button style="font-size:.8rem;padding:6px 10px" onclick="quit()">${S.ask?'Wirklich abbrechen? Nochmal tippen':'Neues Spiel'}</button></div>`;
+  const neu=`<div style="text-align:right"><button style="font-size:.8rem;padding:6px 10px" onclick="quit()">${S.ask?'Wirklich beenden? Nochmal tippen':'Spiel beenden'}</button></div>`;
   $.innerHTML=S.phase==='end'?h+neu:neu+h+optionen();
 }
 draw();
