@@ -367,6 +367,7 @@ function hold(i){
 const board=now=>`<p class="c">${S.stock} Deckel im Stapel</p><ul>${S.p.map((p,i)=>`<li class="${i===now?'now':''}"><span>${nm(i)}</span><b>${p.out?'raus':p.d+' Deckel'}</b></li>`).join('')}</ul>`;
 
 function strasseNah(d){
+  if(d.includes(6))return false;
   const r=rate(d);if(r.v>=800||r.t==='Straße')return false;
   for(let i=0;i<3;i++)for(let j=0;j<3;j++){
     if(i===j)continue;const lo=Math.min(d[i],d[j]),hi=Math.max(d[i],d[j]);
