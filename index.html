@@ -84,6 +84,8 @@ main{padding-bottom:40px}
 .prow .grip{opacity:.45;font-size:1.3rem;width:22px;text-align:center}
 .prow button{width:48px;padding:12px 0;flex:none}
 .prow.drag{z-index:5;cursor:grabbing}.prow.drag input{border-color:#e3b23c;box-shadow:0 8px 22px #0006}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.chips button{padding:8px 12px;font-size:.9rem;border-width:1px;max-width:100%;overflow-wrap:anywhere}.chips .mehr{border-style:dashed;font-weight:400}
+.stat{margin:12px 0}.stat *{box-sizing:border-box}.stat summary{font-weight:700;padding:10px 0;cursor:pointer}
 /* Wurf reicht */
 .die.safe i.p{background:#1b7a3d}.die.safe{box-shadow:0 0 16px 2px #2fb562}.die.safe.held{box-shadow:0 0 0 4px #e3b23c,0 0 20px 7px #2fb562}
 .die.safe.spin{animation:spin 1s cubic-bezier(.2,.7,.3,1),leucht .5s var(--d) both}
@@ -273,12 +275,18 @@ function confetti(n){
 const verdeckt=()=>[0,1,2].some(zu);
 function reveal(){S.hid=false;draw();effekt();}
 function pick(n){const i=names.findIndex(x=>!x.trim());if(i<0)names.push(known[n]);else names[i]=known[n];draw();}
+/* Zuletzt benutzte Namen zuerst, der Rest hinter „mehr“ */
+let MEHR=false,STAT=false;
+function vorschlaege(){
+  const frei=known.map((n,i)=>i).filter(i=>!names.includes(known[i])),kurz=frei.length>5&&!MEHR,zeig=kurz?frei.slice(0,4):frei;
+  return frei.length?`<div class="chips">${zeig.map(i=>`<button onclick="pick(${i})">+ ${esc(known[i])}</button>`).join('')}${frei.length>5?`<button class="mehr" aria-expanded="${!kurz}" onclick="MEHR=!MEHR;draw()">${kurz?frei.length-4+' weitere ▾':'weniger ▴'}</button>`:''}</div>`:'';
+}
 let resetAsk=false;
 function resetStats(){
   if(!resetAsk){resetAsk=true;setTimeout(()=>{resetAsk=false;draw()},3000);return draw();}
   stats={};merke('schocken_stat',stats);resetAsk=false;draw();
 }
-const tabelle=()=>Object.keys(stats).length?`<h3>Statistik</h3><table><tr><th>Name</th><th>Spiele</th><th>Verloren</th><th>Schock out</th><th>Jennifer</th></tr>${Object.entries(stats).map(([n,s])=>`<tr><td>${esc(n)}</td><td>${s.g}</td><td>${s.l}</td><td>${s.sc}</td><td>${s.je}</td></tr>`).join('')}</table><button class="wide" style="margin-top:10px" onclick="resetStats()">${resetAsk?'Wirklich zurücksetzen?':'Statistik zurücksetzen'}</button>`:'';
+const tabelle=()=>Object.keys(stats).length?`<details class="stat" ${STAT?'open':''} ontoggle="STAT=this.open"><summary>Statistik</summary><table><tr><th>Name</th><th>Spiele</th><th>Verloren</th><th>Schock out</th><th>Jennifer</th></tr>${Object.entries(stats).map(([n,s])=>`<tr><td>${esc(n)}</td><td>${s.g}</td><td>${s.l}</td><td>${s.sc}</td><td>${s.je}</td></tr>`).join('')}</table><button class="wide" style="margin-top:10px" onclick="resetStats()">${resetAsk?'Wirklich zurücksetzen?':'Statistik zurücksetzen'}</button></details>`:'';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const roll=()=>1+Math.floor(Math.random()*6);
@@ -418,7 +426,8 @@ function start(){
 /* Deckelzähler für echte Würfel. Quelle -1 ist der Stapel, null heißt keine gewählt. */
 const hat=i=>i===-1?S.stock:i==null?0:S.p[i].d;
 const leg=(i,n)=>{if(i===-1)S.stock+=n;else S.p[i].d+=n;};
-function quelle(i){if(i>=0&&S.p[i].out||!hat(i))return;S.src=i;draw();}
+/* Auch Spieler ohne Deckel sind wählbar, damit sie mit Schock out raus können. Nochmal antippen wählt ab. */
+function quelle(i){if(i<0?!S.stock:S.p[i].out)return;S.src=i>=0&&S.src===i?(S.stock>0?-1:null):i;draw();}
 function gib(to){
   if(!hat(S.src)||to===S.src)return;
   leg(S.src,-1);leg(to,1);S.log.push({von:S.src,an:to});S.first=null;
@@ -438,12 +447,12 @@ function zurueck(){
 function zaehler(){
   const left=S.p.map((_,i)=>i).filter(i=>!S.p[i].out),have=left.filter(i=>S.p[i].d>0);
   const over=left.length===1?left[0]:S.stock===0&&have.length===1?have[0]:null;
-  const plus=i=>S.src!=null&&S.src!==i?`<button class="plus" aria-label="Ein Deckel an ${i<0?'den Stapel':nm(i)}" onclick="event.stopPropagation();gib(${i})">+1</button>`:'';
-  const von=S.src==null?'Der Stapel ist leer. Tippe an, wer Deckel abgibt.':S.src===-1?'Deckel kommen vom Stapel. Mit +1 verteilen.':nm(S.src)+' gibt Deckel ab. Mit +1 verteilen.';
+  const plus=i=>hat(S.src)>0&&S.src!==i?`<button class="plus" aria-label="Ein Deckel an ${i<0?'den Stapel':nm(i)}" onclick="event.stopPropagation();gib(${i})">+1</button>`:'';
+  const von=S.src==null?'Der Stapel ist leer. Tippe an, wer Deckel abgibt.':S.src===-1?'Deckel kommen vom Stapel. Mit +1 verteilen.':nm(S.src)+(hat(S.src)?' gibt Deckel ab. Mit +1 verteilen.':' hat keine Deckel zum Abgeben.');
   return `<p class="c">${S.stock>0?'Hauptrunde':'Finalrunde'} · Echte Würfel</p>${S.first!=null?`<p class="big">🎲 Ausgelost: ${nm(S.first)} macht den ersten Wurf</p>`:''}
   <p class="c">${von}</p>
   <ul class="zahl"><li class="${S.src===-1?'src':''}" onclick="quelle(-1)"><span>Stapel${S.src===-1?'<small>gibt ab</small>':''}</span><b>${S.stock}</b>${plus(-1)}</li></ul>
-  <ul class="zahl">${S.p.map((p,i)=>p.out?`<li class="out"><span>${nm(i)}</span><b>raus</b></li>`:`<li class="${S.src===i?'src':''}" onclick="quelle(${i})"><span>${nm(i)}${S.src===i?'<small>gibt ab</small>':''}</span><b>${p.d}</b>${plus(i)}</li>`).join('')}</ul>
+  <ul class="zahl">${S.p.map((p,i)=>p.out?`<li class="out"><span>${nm(i)}</span><b>raus</b></li>`:`<li class="${S.src===i?'src':''}" onclick="quelle(${i})"><span>${nm(i)}${S.src===i?`<small>${p.d?'gibt ab':'ausgewählt'}</small>`:''}</span><b>${p.d}</b>${plus(i)}</li>`).join('')}</ul>
   ${over!=null?`<button class="main wide" onclick="S.over=${over};next()">${nm(over)} hat verloren: Spiel auswerten</button>`:''}
   ${S.src>=0&&S.src!=null&&left.length>1?`<button class="wide" onclick="raus()">${nm(S.src)} ist mit Schock out raus</button>`:''}
   ${S.log.length?'<button class="klein" onclick="zurueck()">↶ Letzten Schritt zurück</button>':''}`;
@@ -516,7 +525,7 @@ function draw(){
     <div>${names.map((n,i)=>`<div class="prow" onpointerdown="griff(event,this)" onclick="tippen(event,this)"><span class="grip" aria-hidden="true">⠿</span><input value="${esc(n)}" placeholder="Spieler ${i+1}" aria-label="Name Spieler ${i+1}" oninput="names[${i}]=this.value"><button aria-label="${esc(n)||'Spieler '+(i+1)} entfernen" ${names.length<3?'disabled':''} onclick="weg(${i})">✕</button></div>`).join('')}</div>
     <p class="hint">Name lange halten und ziehen, um die Reihenfolge zu ändern.</p>
     <button class="wide" onclick="names.push('');draw()">Spieler dazu</button>
-    <p>${known.map((n,i)=>names.includes(n)?'':`<button onclick="pick(${i})">+ ${esc(n)}</button> `).join('')}</p>
+    ${vorschlaege()}
     <button class="main wide" onclick="start()">Spiel starten</button>${tabelle()}${optionen()}`;
     return;
   }
