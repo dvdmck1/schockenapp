@@ -86,16 +86,18 @@ main{padding-bottom:40px}
 .prow.drag{z-index:5;cursor:grabbing}.prow.drag input{border-color:#e3b23c;box-shadow:0 8px 22px #0006}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.chips button{padding:8px 12px;font-size:.9rem;border-width:1px;max-width:100%;overflow-wrap:anywhere}.chips .mehr{border-style:dashed;font-weight:400}
 .stat{margin:12px 0}.stat *{box-sizing:border-box}.stat summary{font-weight:700;padding:10px 0;cursor:pointer}
-/* Wurf reicht */
-.die.safe i.p{background:#1b7a3d}.die.safe{box-shadow:0 0 16px 2px #2fb562}.die.safe.held{box-shadow:0 0 0 4px #e3b23c,0 0 20px 7px #2fb562}
-.die.safe.spin{animation:spin 1s cubic-bezier(.2,.7,.3,1),leucht .5s var(--d) both}
-.die.safe.spin i.p{animation:gruen .4s var(--d) both}
-@keyframes gruen{0%{background:#17261f;transform:scale(1)}50%{transform:scale(1.5)}100%{background:#1b7a3d;transform:scale(1)}}
-@keyframes leucht{from{box-shadow:0 0 0 0 #2fb56200}}
+/* Wurf reicht (grün) oder reicht nicht (rot) */
+.die.safe{--p:#1b7a3d;--l:#2fb562}.die.bad{--p:#b3261e;--l:#f0483c}
+.die:is(.safe,.bad) i.p{background:var(--p)}.die:is(.safe,.bad){box-shadow:0 0 16px 2px var(--l)}.die:is(.safe,.bad).held{box-shadow:0 0 0 4px #e3b23c,0 0 20px 7px var(--l)}
+.die:is(.safe,.bad).spin{animation:spin 1s cubic-bezier(.2,.7,.3,1),leucht .5s var(--d) both}
+.die:is(.safe,.bad).spin i.p{animation:faerben .4s var(--d) both}
+@keyframes faerben{0%{background:#17261f;transform:scale(1)}50%{transform:scale(1.5)}100%{background:var(--p);transform:scale(1)}}
+@keyframes leucht{from{box-shadow:0 0 0 0 transparent}}
 .ok{display:inline-block;background:#1b7a3d;color:#fff;font-weight:800;border-radius:20px;padding:2px 12px;margin-right:6px}
 .die{--d:.9s}.die:nth-child(2){--d:1.02s}.die:nth-child(3){--d:1.14s}
+.ok.nein{background:#b3261e}
 .ok.neu{animation:pop .35s 1.3s both}
-@media(prefers-reduced-motion:reduce){.die.safe.spin,.die.safe.spin i.p,.ok.neu{animation:none}}
+@media(prefers-reduced-motion:reduce){.die:is(.safe,.bad).spin,.die:is(.safe,.bad).spin i.p,.ok.neu{animation:none}}
 /* Stechen */
 .duel{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:18px 0}
 .duel>div{background:var(--card);border:3px solid transparent;border-radius:18px;padding:14px;text-align:center;font-weight:800;min-width:130px;max-width:170px;overflow-wrap:anywhere}
@@ -254,7 +256,8 @@ const offene=()=>S.res.filter(r=>!(O.cover&&r.hidden));
 const tief=()=>Math.min(...offene().map(r=>r.v));
 /* Gleicher Wurf mit gleich vielen Würfen, und man wäre damit das neue Tief */
 const istShit=(v,used)=>v===tief()&&offene().some(x=>x.v===v&&x.used===used);
-const reicht=()=>S.used>0&&S.must<0&&!verdeckt()&&offene().length>0&&rate(S.dice).v>tief();
+/* 1 = reicht, -1 = reicht nicht (auch bei Gleichstand, denn mit ist shit), 0 = noch kein Vergleich möglich */
+const reicht=()=>!(S.used>0&&S.must<0&&!verdeckt()&&offene().length>0)?0:rate(S.dice).v>tief()?1:-1;
 function effekt(){
   const r=rate(S.dice);
   const shit=istShit(r.v,S.used);
@@ -541,7 +544,7 @@ function draw(){
   const stand=hi?`<div class="stand"><div style="background:#1b7a3d">▲ Hoch: ${nm(hi.who)}<br>${hi.t}</div>${two?`<div style="background:#b3261e">▼ Tief: ${nm(lo.who)}<br>${lo.t}</div>`:''}</div>`:'';
   const list=S.res.map(r=>`<li class="${r===hi?'hoch':two&&r===lo?'tief':''}"><span>${nm(r.who)}</span><span>${S.phase==='turn'&&O.cover&&r.hidden?'verdeckt':r.t+' ('+r.dice.join(' ')+')'}, ${r.used}×${r.shit&&!(S.phase==='turn'&&O.cover&&r.hidden)?' · <b class="hot">Mit ist shit</b>':''}</span></li>`).join('');
   const undo=S.undo&&O.undo?'<button class="klein" onclick="back()">↶ Letzten Wurf wiederholen</button>':'';
-  const gut=S.phase==='turn'&&reicht(),neu=spin.some(x=>x);
+  const gut=S.phase==='turn'?reicht():0,neu=spin.some(x=>x);
   let h=`<p class="c">${title}</p>`;
   if(S.phase==='turn'&&S.first!=null&&S.turn===0&&!S.used)h+=`<p class="c">🎲 Ausgelost: <b>${nm(S.first)}</b> macht den ersten Wurf</p>`;
   if(S.phase==='turn'&&O.ready&&S.wait){
@@ -551,8 +554,8 @@ function draw(){
     h+=`<div class="big">${nm(who)} ist dran</div><p class="c">Wurf ${S.used} von ${S.max}</p>
     ${stand}
     ${hinweis()}
-    <div class="dice">${S.dice.map((v,i)=>die(zu(i)?0:v,(zu(i)?'cover ':'')+(S.held[i]?'held ':'')+(i===S.must?'must':'')+(gut?' safe':'')+(spin[i]?' spin':''),i)).join('')}</div>
-    <p class="c" id="rateLine">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':(gut?`<span class="ok${neu?' neu':''}">✓ Reicht</span>`:'')+rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
+    <div class="dice">${S.dice.map((v,i)=>die(zu(i)?0:v,(zu(i)?'cover ':'')+(S.held[i]?'held ':'')+(i===S.must?'must':'')+(gut>0?' safe':gut<0?' bad':'')+(spin[i]?' spin':''),i)).join('')}</div>
+    <p class="c" id="rateLine">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':(gut?`<span class="ok${gut<0?' nein':''}${neu?' neu':''}">${gut>0?'✓ Reicht':'✗ Reicht nicht'}</span>`:'')+rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
     ${verdeckt()?'<button class="wide" onclick="reveal()">Alle aufdecken</button>':''}
     ${left>0&&!verdeckt()&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
     <button class="main wurf" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button>
