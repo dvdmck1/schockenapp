@@ -69,8 +69,41 @@ main{padding-bottom:40px}
 @keyframes glow{50%{box-shadow:0 0 90px #fff3b0}}
 @media(prefers-reduced-motion:reduce){.fx.epic{animation:pop .5s ease-out}}
 .fx.good{font-size:3rem;background:#1b7a3d;color:#fff}
-.menu{margin:12px 0;text-align:left}.menu summary{font-weight:700;padding:8px 0;cursor:pointer}
-.menu label{display:flex;align-items:center;gap:8px;margin:8px 0}.menu select{width:auto;margin:0;flex:1}
+/* Kopfzeile, Einstellungen */
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:46px}.top h1{margin:0}
+.burger{width:46px;height:46px;padding:11px 10px;display:flex;flex-direction:column;justify-content:space-between;margin-left:auto;flex:none}
+.burger i{display:block;height:3px;border-radius:2px;background:currentColor}
+.back{position:fixed;inset:0;background:#0009;z-index:20;display:flex;justify-content:center;align-items:flex-start;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 16px;overflow:auto}
+.sheet{background:var(--bg);border-radius:18px;padding:16px 18px;width:100%;max-width:408px}
+.sheet h2{margin:0 0 8px}.sheet label{min-height:40px}.sheet select{width:auto;margin:0;flex:1}
+/* Hauptmenü */
+.mode{display:flex;gap:8px;margin:12px 0 4px}.mode button{flex:1}.mode .on{background:var(--felt);color:var(--on)}
+.hint{font-size:.85rem;opacity:.75;margin:4px 0 12px}
+.prow{display:flex;align-items:center;gap:6px;margin-bottom:8px;touch-action:pan-y;position:relative;cursor:grab}
+.prow input{margin:0;flex:1;min-width:0}.prow input:not(:focus){pointer-events:none}
+.prow .grip{opacity:.45;font-size:1.3rem;width:22px;text-align:center}
+.prow button{width:48px;padding:12px 0;flex:none}
+.prow.drag{z-index:5;cursor:grabbing}.prow.drag input{border-color:#e3b23c;box-shadow:0 8px 22px #0006}
+/* Wurf reicht */
+.die.safe i.p{background:#1b7a3d}.die.safe{box-shadow:0 0 16px 2px #2fb562}.die.safe.held{box-shadow:0 0 0 4px #e3b23c,0 0 20px 7px #2fb562}
+.die.safe.spin{animation:spin 1s cubic-bezier(.2,.7,.3,1),leucht .5s var(--d) both}
+.die.safe.spin i.p{animation:gruen .4s var(--d) both}
+@keyframes gruen{0%{background:#17261f;transform:scale(1)}50%{transform:scale(1.5)}100%{background:#1b7a3d;transform:scale(1)}}
+@keyframes leucht{from{box-shadow:0 0 0 0 #2fb56200}}
+.ok{display:inline-block;background:#1b7a3d;color:#fff;font-weight:800;border-radius:20px;padding:2px 12px;margin-right:6px}
+.die{--d:.9s}.die:nth-child(2){--d:1.02s}.die:nth-child(3){--d:1.14s}
+.ok.neu{animation:pop .35s 1.3s both}
+@media(prefers-reduced-motion:reduce){.die.safe.spin,.die.safe.spin i.p,.ok.neu{animation:none}}
+/* Stechen */
+.duel{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:18px 0}
+.duel>div{background:var(--card);border:3px solid transparent;border-radius:18px;padding:14px;text-align:center;font-weight:800;min-width:130px;max-width:170px;overflow-wrap:anywhere}
+.duel .die{margin:10px auto 0}.duel .win{border-color:#2fb562;box-shadow:0 0 24px #2fb562}.duel .lost{opacity:.45}
+.vs{font:900 1.6rem system-ui}
+/* Deckelzähler */
+.zahl li{align-items:center;min-height:62px;border:3px solid transparent;cursor:pointer;border-radius:18px}
+.zahl li.src{border-color:#e3b23c}.zahl li.out{opacity:.45;cursor:default}
+.zahl span{flex:1;min-width:0;overflow-wrap:anywhere}.zahl small{display:block;opacity:.75}
+.zahl b{font-size:1.5rem;min-width:1.6em;text-align:right}.zahl .plus{min-width:62px;padding:10px 0}
 </style>
 </head>
 <body>
@@ -78,18 +111,20 @@ main{padding-bottom:40px}
 <div class="wm">by David Mack</div>
 <script>
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-let lastTouch=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n;},{passive:false});
+let lastTouch=0;document.addEventListener('touchend',e=>{if(e.target.closest&&e.target.closest('.plus'))return;const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n;},{passive:false});
 const KEY='schocken2',$=document.getElementById('app');
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const lade=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const merke=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const O=Object.assign({cover:false,ready:true,sound:true,shake:true,undo:true,dsound:'klack'},lade('schocken_opt',{}));
+const O=Object.assign({cover:false,ready:true,sound:true,shake:true,undo:true,dsound:'klack',echt:false},lade('schocken_opt',{}));
 let known=lade('schocken_namen',[]),stats=lade('schocken_stat',{});
 let names=lade('schocken_letzte',['','']),total=13,ac=null;
 function opt(k,v){O[k]=v;merke('schocken_opt',O);if(k==='shake'&&v)listen();draw();}
 let OPEN=false;
-const optionen=()=>`<details class="menu" ${OPEN?'open':''} ontoggle="OPEN=this.open"><summary>Einstellungen</summary>${[['cover','Verdeckt würfeln'],['ready','Bereit-Bildschirm'],['undo','Letzten Wurf zurück erlauben'],['sound','Ton und Effekte'],['shake','Schütteln zum Würfeln']].map(([k,t])=>`<label><input type="checkbox" ${O[k]?'checked':''} onchange="opt('${k}',this.checked)">${t}</label>`).join('')}<label>Würfel-Sound <select onchange="opt('dsound',this.value)">${[['klack','Klack'],['holz','Holz'],['becher','Becher'],['slot','Slot-Jingle']].map(([v,t])=>`<option value="${v}" ${O.dsound===v?'selected':''}>${t}</option>`).join('')}</select></label></details>`;
+function menue(v){OPEN=v;draw();}
+const burger=()=>`<button class="burger" aria-label="Einstellungen" onclick="menue(true)"><i></i><i></i><i></i></button>`;
+const optionen=()=>!OPEN?'':`<div class="back" onclick="if(event.target===this)menue(false)"><div class="sheet" role="dialog" aria-label="Einstellungen"><h2>Einstellungen</h2>${[['cover','Verdeckt würfeln'],['ready','Bereit-Bildschirm'],['undo','Letzten Wurf zurück erlauben'],['sound','Ton und Effekte'],['shake','Schütteln zum Würfeln']].map(([k,t])=>`<label><input type="checkbox" ${O[k]?'checked':''} onchange="opt('${k}',this.checked)">${t}</label>`).join('')}<label>Würfel-Sound <select onchange="opt('dsound',this.value)">${[['klack','Klack'],['holz','Holz'],['becher','Becher'],['slot','Slot-Jingle']].map(([v,t])=>`<option value="${v}" ${O.dsound===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="main wide" onclick="menue(false)">Fertig</button></div></div>`;
 function tone(f,t,d,typ){
   const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;
   o.type=typ;o.frequency.value=f;g.gain.setValueAtTime(.2,s);g.gain.exponentialRampToValueAtTime(.001,s+d);
@@ -212,9 +247,15 @@ function fxText(t,cls){
     anim.onfinish=()=>d.remove();
   },1400);
 }
+/* Tiefster Wurf, den alle sehen dürfen (verdeckte zählen nicht) */
+const offene=()=>S.res.filter(r=>!(O.cover&&r.hidden));
+const tief=()=>Math.min(...offene().map(r=>r.v));
+/* Gleicher Wurf mit gleich vielen Würfen, und man wäre damit das neue Tief */
+const istShit=(v,used)=>v===tief()&&offene().some(x=>x.v===v&&x.used===used);
+const reicht=()=>S.used>0&&S.must<0&&!verdeckt()&&offene().length>0&&rate(S.dice).v>tief();
 function effekt(){
   const r=rate(S.dice);
-  const shit=S.res.some(x=>x.v===r.v&&x.used===S.used);
+  const shit=istShit(r.v,S.used);
   if(r.v===1000){setTimeout(()=>{feuerwerk();fxText('SCHOCK OUT!','epic')},300);return;}
   if(shit){setTimeout(()=>{fxText('Mit ist shit!','big');traurig()},600);return;}
   if(r.v<800&&r.t!=='Straße')return;
@@ -258,16 +299,34 @@ function prepare(){
   if(S.stock>0)return newRound(S.loser);
   const ok=playing(),m=Math.max(...ok.map(i=>S.p[i].d)),tied=ok.filter(i=>S.p[i].d===m);
   if(tied.length===1)return newRound(tied[0]);
-  S.phase='roll';S.tied=tied;S.rolls=[];S.winner=null;
+  S.phase='roll';S.winner=null;neuesStechen(tied);
 }
-function rollOff(){
-  let c=S.tied;S.rolls=[];
-  while(c.length>1){
-    const r=c.map(i=>({i,v:roll()})),m=Math.max(...r.map(x=>x.v));
-    S.rolls.push(r.map(x=>nm(x.i)+': '+x.v).join(', '));
-    c=r.filter(x=>x.v===m).map(x=>x.i);
-  }
-  S.winner=c[0];draw();
+/* Stechen: jeder Spieler wirft einen Würfel, der höchste beginnt */
+let duelSpin=-1;
+const neuesStechen=p=>{S.duel={p,v:p.map(()=>0),tie:false};};
+function stechWurf(j){
+  const D=S&&S.phase==='roll'&&S.duel;
+  if(!D||OPEN||S.winner!=null||j<0||D.v[j]!==0)return;
+  D.v[j]=roll();duelSpin=j;draw();duelSpin=-1;sound();
+  if(!D.v.includes(0))setTimeout(stechEnde,1200);
+}
+function stechEnde(){
+  const D=S&&S.phase==='roll'&&S.duel;
+  if(!D||S.winner!=null||D.tie||D.v.includes(0))return;
+  const m=Math.max(...D.v),w=D.p.filter((_,j)=>D.v[j]===m);
+  if(w.length>1){D.tie=true;D.next=w;}
+  else{S.winner=w[0];confetti(60);fanfare();}
+  draw();
+}
+function nochmal(){neuesStechen(S.duel.next);draw();}
+function stechen(){
+  const D=S.duel,m=Math.max(...D.v),fertig=S.winner!=null,j=D.v.indexOf(0);
+  return `<p class="big">${D.p.length===2?'1 gegen 1':'Stechen'}: Wer beginnt?</p><p class="c">Gleich viele Deckel. Jeder wirft einen Würfel, der höchste beginnt.</p>
+  <div class="duel">${D.p.map((i,k)=>`${k&&D.p.length===2?'<span class="vs">VS</span>':''}<div class="${fertig?(i===S.winner?'win':'lost'):D.tie&&D.v[k]<m?'lost':''}">${nm(i)}${die(D.v[k],duelSpin===k?'spin':'',k).replace('hold(','stechWurf(')}</div>`).join('')}</div>`
+  +(fertig?`<p class="big">${nm(S.winner)} beginnt!</p><button class="main wurf" onclick="newRound(S.winner);draw()">Runde starten</button>`
+  :D.tie?'<p class="big hot">Gleichstand!</p><button class="main wurf" onclick="nochmal()">Nochmal würfeln</button>'
+  :j>=0?`<button class="main wurf" onclick="stechWurf(${j})">${nm(D.p[j])} würfelt</button>`
+  :'<button class="main wurf" disabled>Und?</button>');
 }
 function newRound(start){
   const n=S.p.length,ok=playing();
@@ -278,14 +337,15 @@ function newTurn(){S.fresh=[false,false,false];S.used=0;S.dice=[0,0,0];S.held=[f
 
 function back(){S=JSON.parse(S.undo);draw();}
 let spin=[],busy=false,asked=false,shaken=0;
-function canThrow(){return S&&S.phase==='turn'&&!(O.ready&&S.wait)&&!busy&&S.used<S.max&&!S.held.every(x=>x);}
+function canThrow(){return S&&!OPEN&&S.phase==='turn'&&!(O.ready&&S.wait)&&!busy&&S.used<S.max&&!S.held.every(x=>x);}
 function onMotion(e){
   const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:null,g=e.accelerationIncludingGravity;
   if(!a&&!(g&&g.x!=null))return;
   const f=a?Math.hypot(a.x,a.y,a.z):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
   if(!O.shake||f<14)return;
   const now=Date.now(),fresh=now-shaken>700;shaken=now;
-  if(fresh&&canThrow())throwDice();
+  if(!fresh)return;
+  if(canThrow())throwDice();else if(S&&S.phase==='roll'&&S.duel)stechWurf(S.duel.v.indexOf(0));
 }
 function listen(){
   if(!O.shake||asked||!window.DeviceMotionEvent)return;asked=true;
@@ -313,7 +373,7 @@ function flip(){
 function stop(){
   stopFeuerwerk();
   const who=S.order[S.turn];
-  const r={who,dice:[...S.dice],used:S.used,hidden:verdeckt(),...rate(S.dice)};r.shit=S.res.some(x=>x.v===r.v&&x.used===r.used);S.res.push(r);
+  const r={who,dice:[...S.dice],used:S.used,hidden:verdeckt(),...rate(S.dice)};r.shit=istShit(r.v,r.used);S.res.push(r);
   if(r.v===1000)S.p[who].sc=(S.p[who].sc||0)+1;
   if(r.t==='Jennifer')S.p[who].je=(S.p[who].je||0)+1;
   if(S.turn===0)S.max=S.used;
@@ -338,7 +398,7 @@ function score(){
   S.over=left.length===1?left[0]:S.stock===0&&have.length===1?have[0]:null;
 }
 function next(){
-  delete S.undo;
+  delete S.undo;S.first=null;
   if(S.over!=null){
     S.loser=S.over;S.phase='end';confetti(120);
     S.p.forEach((p,i)=>{const s=stats[p.n]=stats[p.n]||{g:0,l:0,sc:0,je:0};s.g++;s.l+=i===S.over?1:0;s.sc+=p.sc||0;s.je+=p.je||0;});
@@ -350,8 +410,73 @@ function start(){
   const list=names.map((n,i)=>({n:n.trim()||'Spieler '+(i+1),d:0}));
   known=[...new Set([...names.map(n=>n.trim()).filter(n=>n),...known])].slice(0,20);
   merke('schocken_namen',known);merke('schocken_letzte',names);
-  S={p:list,total,stock:total};newRound(0);draw();
+  const first=Math.floor(Math.random()*list.length);
+  S={p:list,total,stock:total,first};
+  if(O.echt){S.phase='echt';S.src=-1;S.log=[];}else newRound(first);
+  draw();
 }
+/* Deckelzähler für echte Würfel. Quelle -1 ist der Stapel, null heißt keine gewählt. */
+const hat=i=>i===-1?S.stock:i==null?0:S.p[i].d;
+const leg=(i,n)=>{if(i===-1)S.stock+=n;else S.p[i].d+=n;};
+function quelle(i){if(i>=0&&S.p[i].out||!hat(i))return;S.src=i;draw();}
+function gib(to){
+  if(!hat(S.src)||to===S.src)return;
+  leg(S.src,-1);leg(to,1);S.log.push({von:S.src,an:to});S.first=null;
+  if(!hat(S.src))S.src=S.stock>0?-1:null;
+  draw();
+}
+function raus(){
+  const i=S.src,p=S.p[i];S.log.push({raus:i,d:p.d});p.out=true;p.d=0;p.sc=(p.sc||0)+1;
+  S.src=S.stock>0?-1:null;draw();
+}
+function zurueck(){
+  const l=S.log.pop();if(!l)return;
+  if(l.raus!=null){const p=S.p[l.raus];p.out=false;p.d=l.d;p.sc--;S.src=l.raus;}
+  else{leg(l.an,-1);leg(l.von,1);S.src=l.von;}
+  draw();
+}
+function zaehler(){
+  const left=S.p.map((_,i)=>i).filter(i=>!S.p[i].out),have=left.filter(i=>S.p[i].d>0);
+  const over=left.length===1?left[0]:S.stock===0&&have.length===1?have[0]:null;
+  const plus=i=>S.src!=null&&S.src!==i?`<button class="plus" aria-label="Ein Deckel an ${i<0?'den Stapel':nm(i)}" onclick="event.stopPropagation();gib(${i})">+1</button>`:'';
+  const von=S.src==null?'Der Stapel ist leer. Tippe an, wer Deckel abgibt.':S.src===-1?'Deckel kommen vom Stapel. Mit +1 verteilen.':nm(S.src)+' gibt Deckel ab. Mit +1 verteilen.';
+  return `<p class="c">${S.stock>0?'Hauptrunde':'Finalrunde'} · Echte Würfel</p>${S.first!=null?`<p class="big">🎲 Ausgelost: ${nm(S.first)} macht den ersten Wurf</p>`:''}
+  <p class="c">${von}</p>
+  <ul class="zahl"><li class="${S.src===-1?'src':''}" onclick="quelle(-1)"><span>Stapel${S.src===-1?'<small>gibt ab</small>':''}</span><b>${S.stock}</b>${plus(-1)}</li></ul>
+  <ul class="zahl">${S.p.map((p,i)=>p.out?`<li class="out"><span>${nm(i)}</span><b>raus</b></li>`:`<li class="${S.src===i?'src':''}" onclick="quelle(${i})"><span>${nm(i)}${S.src===i?'<small>gibt ab</small>':''}</span><b>${p.d}</b>${plus(i)}</li>`).join('')}</ul>
+  ${over!=null?`<button class="main wide" onclick="S.over=${over};next()">${nm(over)} hat verloren: Spiel auswerten</button>`:''}
+  ${S.src>=0&&S.src!=null&&left.length>1?`<button class="wide" onclick="raus()">${nm(S.src)} ist mit Schock out raus</button>`:''}
+  ${S.log.length?'<button class="klein" onclick="zurueck()">↶ Letzten Schritt zurück</button>':''}`;
+}
+/* Spieler im Hauptmenü: antippen zum Umbenennen, lange halten zum Verschieben */
+function weg(i){if(names.length>2){names.splice(i,1);draw();}}
+let D=null,gezogen=0;
+function griff(e,row){
+  if(e.target.closest('button')||e.button>0||D)return;
+  D={row,id:e.pointerId,y:e.clientY,last:e.clientY,on:false,t:setTimeout(()=>{
+    if(!D)return;D.on=true;D.y=D.last;if(document.activeElement)document.activeElement.blur();
+    row.classList.add('drag');if(navigator.vibrate)navigator.vibrate(20);
+  },350)};
+}
+function tippen(e,row){if(e.target.closest('button')||Date.now()-gezogen<400)return;row.querySelector('input').focus();}
+document.addEventListener('pointermove',e=>{
+  if(!D||e.pointerId!==D.id)return;
+  D.last=e.clientY;
+  if(!D.on){if(Math.abs(e.clientY-D.y)>10){clearTimeout(D.t);D=null;}return;}
+  const r=D.row,h=r.offsetHeight+8;let dy=e.clientY-D.y;
+  /* Nachbarn umsetzen, nie die gezogene Zeile: sonst bricht iOS die Berührung ab */
+  while(dy>h/2&&r.nextElementSibling){r.before(r.nextElementSibling);D.y+=h;dy-=h;}
+  while(dy<-h/2&&r.previousElementSibling){r.after(r.previousElementSibling);D.y-=h;dy+=h;}
+  r.style.transform=`translateY(${dy}px)`;
+});
+function loslassen(e){
+  if(!D||e.pointerId!==D.id)return;
+  clearTimeout(D.t);const on=D.on;D=null;
+  if(on){gezogen=Date.now();names=[...document.querySelectorAll('.prow input')].map(x=>x.value);draw();}
+}
+document.addEventListener('pointerup',loslassen);document.addEventListener('pointercancel',loslassen);
+document.addEventListener('touchmove',e=>{if(D&&D.on)e.preventDefault();},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.prow'))e.preventDefault();});
 function quit(){
   stopFeuerwerk();
   if(!S.ask){S.ask=true;setTimeout(()=>{if(S){S.ask=false;draw()}},3000);return draw();}
@@ -385,22 +510,31 @@ function hinweis(){
 function draw(){
   save();
   if(!S){
-    $.innerHTML=`<h1>Schocken</h1>${names.map((n,i)=>`<input value="${esc(n)}" placeholder="Spieler ${i+1}" aria-label="Name Spieler ${i+1}" oninput="names[${i}]=this.value">`).join('')}
-    <div class="row"><button onclick="names.push('');draw()">Spieler dazu</button><button ${names.length<3?'disabled':''} onclick="names.pop();draw()">Spieler weg</button></div>
+    $.innerHTML=`<div class="top"><h1>Schocken</h1>${burger()}</div>
+    <div class="mode"><button class="${O.echt?'':'on'}" aria-pressed="${!O.echt}" onclick="opt('echt',false)">App würfelt</button><button class="${O.echt?'on':''}" aria-pressed="${O.echt}" onclick="opt('echt',true)">Echte Würfel</button></div>
+    <p class="hint">${O.echt?'Ihr würfelt selbst, die App zählt nur die Deckel.':'Die App würfelt, wertet und zählt die Deckel.'}</p>
+    <div>${names.map((n,i)=>`<div class="prow" onpointerdown="griff(event,this)" onclick="tippen(event,this)"><span class="grip" aria-hidden="true">⠿</span><input value="${esc(n)}" placeholder="Spieler ${i+1}" aria-label="Name Spieler ${i+1}" oninput="names[${i}]=this.value"><button aria-label="${esc(n)||'Spieler '+(i+1)} entfernen" ${names.length<3?'disabled':''} onclick="weg(${i})">✕</button></div>`).join('')}</div>
+    <p class="hint">Name lange halten und ziehen, um die Reihenfolge zu ändern.</p>
+    <button class="wide" onclick="names.push('');draw()">Spieler dazu</button>
     <p>${known.map((n,i)=>names.includes(n)?'':`<button onclick="pick(${i})">+ ${esc(n)}</button> `).join('')}</p>
-    ${optionen()}
-    <button class="main wide" onclick="start()">Spiel starten</button>${tabelle()}`;
+    <button class="main wide" onclick="start()">Spiel starten</button>${tabelle()}${optionen()}`;
     return;
   }
+  const beenden=`<button style="font-size:.8rem;padding:6px 10px" onclick="quit()">${S.ask?'Wirklich beenden? Nochmal tippen':'Spiel beenden'}</button>`;
+  const kopf=`<div class="top">${beenden}${burger()}</div>`;
+  if(S.phase==='echt'){$.innerHTML=kopf+zaehler()+optionen();return;}
+  if(S.phase==='end'){$.innerHTML=`<p class="big">${nm(S.loser)} hat das Spiel verloren und zahlt die Runde.</p>`+tabelle()+`<div style="text-align:right">${beenden}</div>`;return;}
   const title=S.stock>0&&S.phase!=='roll'?'Hauptrunde':'Finalrunde';
   const offen=S.res.filter(r=>S.phase!=='turn'||!(O.cover&&r.hidden));
   let hi=offen[0],lo=offen[0];
   for(const r of offen){if(r.v>hi.v)hi=r;if(r.v<=lo.v)lo=r;}
   const two=offen.length>1;
   const stand=hi?`<div class="stand"><div style="background:#1b7a3d">▲ Hoch: ${nm(hi.who)}<br>${hi.t}</div>${two?`<div style="background:#b3261e">▼ Tief: ${nm(lo.who)}<br>${lo.t}</div>`:''}</div>`:'';
-  const list=S.res.map(r=>`<li class="${r===hi?'hoch':two&&r===lo?'tief':''}"><span>${nm(r.who)}</span><span>${S.phase==='turn'&&O.cover&&r.hidden?'verdeckt':r.t+' ('+r.dice.join(' ')+')'}, ${r.used}×${r.shit?' · <b class="hot">Mit ist shit</b>':''}</span></li>`).join('');
+  const list=S.res.map(r=>`<li class="${r===hi?'hoch':two&&r===lo?'tief':''}"><span>${nm(r.who)}</span><span>${S.phase==='turn'&&O.cover&&r.hidden?'verdeckt':r.t+' ('+r.dice.join(' ')+')'}, ${r.used}×${r.shit&&!(S.phase==='turn'&&O.cover&&r.hidden)?' · <b class="hot">Mit ist shit</b>':''}</span></li>`).join('');
   const undo=S.undo&&O.undo?'<button class="klein" onclick="back()">↶ Letzten Wurf wiederholen</button>':'';
+  const gut=S.phase==='turn'&&reicht(),neu=spin.some(x=>x);
   let h=`<p class="c">${title}</p>`;
+  if(S.phase==='turn'&&S.first!=null&&S.turn===0&&!S.used)h+=`<p class="c">🎲 Ausgelost: <b>${nm(S.first)}</b> macht den ersten Wurf</p>`;
   if(S.phase==='turn'&&O.ready&&S.wait){
     h+=`<p class="big">Gib das Handy an<br>${nm(S.order[S.turn])}</p>${stand}<button class="main wurf" onclick="S.wait=false;draw()">Bereit</button>${undo}`;
   }else if(S.phase==='turn'){
@@ -408,8 +542,8 @@ function draw(){
     h+=`<div class="big">${nm(who)} ist dran</div><p class="c">Wurf ${S.used} von ${S.max}</p>
     ${stand}
     ${hinweis()}
-    <div class="dice">${S.dice.map((v,i)=>die(zu(i)?0:v,(zu(i)?'cover ':'')+(S.held[i]?'held ':'')+(i===S.must?'must':'')+(spin[i]?' spin':''),i)).join('')}</div>
-    <p class="c" id="rateLine">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
+    <div class="dice">${S.dice.map((v,i)=>die(zu(i)?0:v,(zu(i)?'cover ':'')+(S.held[i]?'held ':'')+(i===S.must?'must':'')+(gut?' safe':'')+(spin[i]?' spin':''),i)).join('')}</div>
+    <p class="c" id="rateLine">${S.must>=0?'<span class="hot">Der gestrichelte Sechser muss nochmal.</span>':S.used?(verdeckt()?'Verdeckt, Würfel antippen zum Aufdecken':(gut?`<span class="ok${neu?' neu':''}">✓ Reicht</span>`:'')+rate(S.dice).t)+(left?'. Antippen zum Halten.':''):'Würfeln!'}</p>
     ${verdeckt()?'<button class="wide" onclick="reveal()">Alle aufdecken</button>':''}
     ${left>0&&!verdeckt()&&sixes().length>1?`<button class="wide" onclick="flip()">${sixes().length===3?'Drei 6er zu zwei 1ern':'Zwei 6er zu einer 1'}</button>`:''}
     <button class="main wurf" onclick="throwDice()" ${left<1||S.held.every(x=>x)?'disabled':''}>Würfeln</button>
@@ -417,15 +551,14 @@ function draw(){
     ${undo}
     <ul>${list}</ul>`+board(who);
   }else if(S.phase==='roll'){
-    h+=`<p class="big">Wer gibt an?</p><p class="c">Gleich viele Deckel: ${S.tied.map(nm).join(', ')}</p>${S.rolls.map(t=>`<p class="c">${t}</p>`).join('')}`+(S.winner==null?'<button class="main wide" onclick="rollOff()">Auswürfeln</button>':`<p class="big">${nm(S.winner)} gibt an</p><button class="main wide" onclick="newRound(S.winner);draw()">Runde starten</button>`)+board(S.winner);
+    h+=stechen()+board(S.winner);
   }else if(S.phase==='round'){
     h+=`<p class="big">${S.msg}</p><ul>${list}</ul>`+board(S.loser)+`<button class="main wide" onclick="next()">${S.over!=null?'Ergebnis ansehen':'Nächste Runde'}</button>`+undo;
-  }else{
-    h=`<p class="big">${nm(S.loser)} hat das Spiel verloren und zahlt die Runde.</p>`+tabelle();
   }
-  const neu=`<div style="text-align:right"><button style="font-size:.8rem;padding:6px 10px" onclick="quit()">${S.ask?'Wirklich beenden? Nochmal tippen':'Spiel beenden'}</button></div>`;
-  $.innerHTML=S.phase==='end'?h+neu:neu+h+optionen();
+  $.innerHTML=kopf+h+optionen();
 }
+/* Spielstand aus einer älteren Version oder Neuladen mitten im Stechen */
+if(S&&S.phase==='roll'){if(!S.duel)neuesStechen(S.tied);else if(S.winner==null)stechEnde();}
 draw();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
